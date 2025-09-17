@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Expanded Drum Machine with Songs</title>
+<style>
+  body {
+    font-family: sans-serif;
+    text-align: center;
+    background: #111;
+    color: white;
+    margin-top: 40px;
+  }
+
+  .instrument {
+    margin-bottom: 20px;
+  }
+
+  .label {
+    margin-bottom: 6px;
+    font-weight: bold;
+  }
+
+  .beat {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .step {
+    width: 24px;
+    height: 40px;
+    background: #333;
+    border-radius: 3px;
+    transition: background 0.2s, transform 0.2s;
+    cursor: pointer;
+  }
+
+  .step.active {
+    transform: scaleY(1.4);
+  }
+
+  .step.on.kick { background: #0f0; }
+  .step.on.snare { background: #0ff; }
+  .step.on.hihat { background: #ff0; }
+  .step.on.clap { background: #f0f; }
+  .step.on.tom { background: #f80; }
+  .step.on.ride { background: #08f; }
+
+  button {
+    padding: 10px 20px;
+    font-size: 16px;
+    margin: 10px 5px;
+    cursor: pointer;
+    background: #333;
+    color: white;
+    border: none;
+    border-radius: 5px;
+  }
+
+  button:hover {
+    background: #555;
+  }
+
+  .controls {
+    margin-top: 20px;
+  }
+
+  input[type="range"] {
+    width: 200px;
+  }
+
+  label {
+    margin-right: 10px;
+  }
+
+  #songButtons {
+    margin-bottom: 30px;
+  }
+
+  #songButtons button {
+    min-width: 100px;
+  }
+</style>
+</head>
+<body>
+<h1>Expanded Drum Machine with Multiple Songs</h1>
+
+<div id="songButtons">
+  <button onclick="loadSong(0)">Song 1</button>
+  <button onclick="loadSong(1)">Song 2</button>
+  <button onclick="loadSong(2)">Song 3</button>
+</div>
+
+<div class="instrument">
+  <div class="label">Kick</div>
+  <div class="beat" id="kickRow"></div>
+</div>
+
+<div class="instrument">
+  <div class="label">Snare</div>
+  <div class="beat" id="snareRow"></div>
+</div>
+
+<div class="instrument">
+  <div class="label">Hi-Hat</div>
+  <div class="beat" id="hihatRow"></div>
+</div>
+
+<div class="instrument">
+  <div class="label">Clap</div>
+  <div class="beat" id="clapRow"></div>
+</div>
+
+<div class="instrument">
+  <div class="label">Tom</div>
+  <div class="beat" id="tomRow"></div>
+</div>
+
+<div class="instrument">
+  <div class="label">Ride</div>
+  <div class="beat" id="rideRow"></div>
+</div>
+
+<div class="controls">
+  <button onclick="togglePlayback()" id="playBtn">Start</button>
+  <br />
+  <label for="bpm">Tempo (BPM):</label>
+  <input
+    type="range"
+    id="bpm"
+    min="60"
+    max="200"
+    value="120"
+    oninput="updateBPM(this.value)"
+  />
+  <span id="bpmValue">120</span>
+</div>
+
+<script>
+  let isPlaying = false;
+  let currentStep = 0;
+  let intervalId = null;
+  let bpm = 120;
+
+  const stepCount = 16;
+
+  // Instruments with frequency, color class and pattern
+  const instruments = {
+    kick: { freq: 150, css: "kick", pattern: new Array(stepCount).fill(0) },
+    snare: { freq: 400, css: "snare", pattern: new Array(stepCount).fill(0) },
+    hihat: { freq: 800, css: "hihat", pattern: new Array(stepCount).fill(0) },
+    clap: { freq: 600, css: "clap", pattern: new Array(stepCount).fill(0) },
+    tom: { freq: 350, css: "tom", pattern: new Array(stepCount).fill(0) },
+    ride: { freq: 900, css: "ride", pattern: new Array(stepCount).fill(0) },
+  };
+
+  // Preset songs: each is an object with instrument patterns
+  const songs = [
+    // Song 1 - classic basic beat
+    {
+      kick:  [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0],
+      snare: [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
+      hihat: [0,1,0,1, 0,1,0,1, 0,1,0,1, 0,1,0,1],
+      clap:  [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],
+      tom:   [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],
+      ride:  [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],
+    },
+
+    // Song 2 - funky beat
+    {
+      kick:  [1,0,0,1, 0,0,1,0, 1,0,0,1, 0,0,1,0],
+      snare: [0,0,1,0, 0,1,0,0, 0,0,1,0, 0,1,0,0],
+      hihat: [1,1,1,1, 1,1,1,1, 1,1,1,1, 1,1,1,1],
+      clap:  [0,0,0,0, 1,0,0,1, 0,0,0,0, 1,0,0,1],
+      tom:   [0,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0,0],
+      ride:  [0,0,0,0, 0,0,0,0, 0,1,0,0, 0,0,0,0],
+    },
+
+    // Song 3 - sparse and chill
+    {
+      kick:  [1,0,0,0, 0,0,1,0, 0,0,0,0, 1,0,0,0],
+      snare: [0,0,0,0, 0,0,0,1, 0,0,0,0, 0,0,1,0],
+      hihat: [0,1,0,1, 0,0,1,0, 0,1,0,1, 0,0,1,0],
+      clap:  [0,0,0,0, 0,0,0,0, 0,0,0,1, 0,0,0,0],
+      tom:   [0,0,0,1, 0,0,0,0, 0,0,0,0, 0,1,0,0],
+      ride:  [0,0,0,0, 0,0,1,0, 0,0,0,0, 0,0,0,1],
+    },
+  ];
+
+  // Create step elements for each instrument
+  function createStepElements(rowId, instrumentName) {
+    const row = document.getElementById(rowId);
+    row.innerHTML = ""; // clear previous
+    for (let i = 0; i < stepCount; i++) {
+      const step = document.createElement("div");
+      step.classList.add("step", instruments[instrumentName].css);
+      step.id = `${instrumentName}-step-${i}`;
+      step.dataset.instrument = instrumentName;
+      step.dataset.index = i;
+
+      step.onclick = () => toggleStep(instrumentName, i);
+      row.appendChild(step);
+    }
+  }
+
+  // Toggle step in pattern and update UI
+  function toggleStep(instrument, index) {
+    const pattern = instruments[instrument].pattern;
+    pattern[index] = pattern[index] === 1 ? 0 : 1;
+
+    const el = document.getElementById(`${instrument}-step-${index}`);
+    if (pattern[index] === 1) {
+      el.classList.add("on");
+    } else {
+      el.classList.remove("on");
+    }
+  }
+
+  // Setup visuals for all instruments
+  function setupVisuals() {
+    Object.keys(instruments).forEach((name) =>
+      createStepElements(name + "Row", name)
+    );
+  }
+
+  // Play a tone for an instrument
+  function playTone(freq, duration = 100) {
+    if (!freq) return;
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const oscillator = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+
+    oscillator.type = "square";
+    oscillator.frequency.value = freq;
+    oscillator.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    oscillator.start();
+    setTimeout(() => {
+      oscillator.stop();
+      audioCtx.close();
+    }, duration);
+  }
+
+  // Play the current step for all instruments
+  function playStep() {
+    Object.entries(instruments).forEach(([name, inst]) => {
+      const isOn = inst.pattern[currentStep] === 1;
+      const stepEl = document.getElementById(`${name}-step-${currentStep}`);
+
+      // Remove active highlight on all steps for this instrument
+      for (let i = 0; i < stepCount; i++) {
+        const el = document.getElementById(`${name}-step-${i}`);
+        el.classList.remove("active");
+      }
+
+      if (isOn) {
+        playTone(inst.freq);
+      }
+
+      // Highlight current step
+      stepEl.classList.add("active");
+    });
+
+    currentStep = (currentStep + 1) % stepCount;
+  }
+
+  // Start playback loop
+  function startPlayback() {
+    const interval = (60000 / bpm) / 4; // 16th notes
+    intervalId = setInterval(playStep, interval);
+  }
+
+  // Stop playback loop
+  function stopPlayback() {
+    clearInterval(intervalId);
+    intervalId = null;
+    currentStep = 0;
+
+    // Clear active step highlights
+    Object.keys(instruments).forEach((name) => {
+      for (let i = 0; i < stepCount; i++) {
+        const el = document.getElementById(`${name}-step-${i}`);
+        el.classList.remove("active");
+      }
+    });
+  }
+
+  // Toggle play/stop button
+  function togglePlayback() {
+    const btn = document.getElementById("playBtn");
+    if (!isPlaying) {
+      startPlayback();
+      btn.textContent = "Stop";
+    } else {
+      stopPlayback();
+      btn.textContent = "Start";
+    }
+    isPlaying = !isPlaying;
+  }
+
+  // Update BPM and restart interval if playing
+  function updateBPM(val) {
+    bpm = parseInt(val);
+    document.getElementById("bpmValue").textContent = bpm;
+    if (isPlaying) {
+      stopPlayback();
+      startPlayback();
+    }
+  }
+
+  // Load a song by index and update UI/patterns
+  function loadSong(index) {
+    if (index < 0 || index >= songs.length) return;
+
+    // Stop playback if playing
+    if (isPlaying) {
+      togglePlayback();
+    }
+
+    // Load patterns for each instrument
+    Object.keys(instruments).forEach((inst) => {
+      instruments[inst].pattern = [...songs[index][inst]];
+    });
+
+    // Update UI steps
+    Object.entries(instruments).forEach(([name, inst]) => {
+      for (let i = 0; i < stepCount; i++) {
+        const el = document.getElementById(`${name}-step-${i}`);
+        if (inst.pattern[i] === 1) {
+          el.classList.add("on");
+        } else {
+          el.classList.remove("on");
+        }
+        el.classList.remove("active"); // clear active highlight
+      }
+    });
+
+    currentStep = 0;
+  }
+
+  // Initialize
+  setupVisuals();
+  loadSong(0);
+</script>
+</body>
+</html>
